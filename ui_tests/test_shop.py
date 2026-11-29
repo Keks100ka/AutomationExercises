@@ -151,3 +151,116 @@ def test_tc17_remove_product_from_cart(page: Page):
     cart.remove_product()
     cart.expect_visible(cart.empty_cart)
     expect(cart.remove_buttons).to_have_count(0)
+
+
+def test_tc18_view_category_products(page: Page):
+    """TC18: просмотр товаров категорий Women и Men."""
+    home = HomePage(page).open()
+    home.expect_visible(home.category_sidebar)
+    home.open_women_tops().expect_category_title("Women - Tops Products")
+    home.open_men_tshirts().expect_category_title("Men - Tshirts Products")
+
+
+def test_tc19_view_and_cart_brand_products(page: Page):
+    """TC19: просмотр товаров двух брендов."""
+    products = ProductsPage(page).open()
+    products.expect_visible(products.brands_sidebar)
+    products.open_brand("Polo").expect_brand_title("Polo")
+    products.open_brand("H&M").expect_brand_title("H&M")
+
+
+def test_tc20_search_products_and_verify_cart_after_login(page: Page, test_user):
+    """TC20: найденные товары остаются в корзине после входа."""
+    products = ProductsPage(page).open()
+    products.search("Top")
+    products.expect_visible(products.searched_products_title)
+    searched_count = products.product_wrappers.count()
+    products.add_all_search_results().view_cart()
+
+    cart = CartPage(page)
+    cart.expect_displayed()
+    expect(cart.cart_rows).to_have_count(searched_count)
+
+    HomePage(page).go_to_signup_login()
+    AuthPage(page).login(test_user["email"], test_user["password"])
+    HomePage(page).go_to_cart()
+    expect(CartPage(page).cart_rows).to_have_count(searched_count)
+
+
+def test_tc21_add_review_on_product(page: Page):
+    """TC21: добавление отзыва к товару."""
+    detail = ProductsPage(page).open().view_first_product()
+    detail.expect_visible(detail.review_title)
+    detail.submit_review(
+        "Test Reviewer",
+        f"tc21_{time.time_ns()}@test.com",
+        "A useful product review.",
+    )
+    detail.expect_visible(detail.review_success)
+
+
+def test_tc22_add_to_cart_from_recommended_items(page: Page):
+    """TC22: добавление товара из Recommended items."""
+    home = HomePage(page).open()
+    home.scroll_to_bottom().expect_visible(home.recommended_title)
+    home.add_recommended_product().view_cart_from_modal()
+    cart = CartPage(page)
+    cart.expect_displayed()
+    expect(cart.cart_rows).to_have_count(1)
+
+
+def test_tc23_verify_address_details_in_checkout(page: Page):
+    """TC23: проверка адресов доставки и оплаты в checkout."""
+    HomePage(page).open().go_to_signup_login()
+    AuthPage(page).start_signup("TC23 User", f"tc23_{time.time_ns()}@test.com")
+    info = AccountInfoPage(page)
+    info.fill_form("Pass123", "TC23", "User").submit()
+    info.expect_visible(info.account_created_msg)
+    info.click_continue()
+
+    _add_first_product(page).view_cart()
+    CartPage(page).proceed_to_checkout()
+    checkout = CheckoutPage(page)
+    checkout.expect_order_details()
+    expect(checkout.delivery_address).to_contain_text("TC23")
+    expect(checkout.delivery_address).to_contain_text("123 St")
+    expect(checkout.billing_address).to_contain_text("TC23")
+    expect(checkout.billing_address).to_contain_text("123 St")
+    HomePage(page).delete_account()
+
+
+def test_tc24_download_invoice_after_purchase(page: Page):
+    """TC24: скачивание invoice после оформления заказа."""
+    _add_first_product(page).view_cart()
+    CartPage(page).proceed_to_checkout()
+    checkout = CheckoutPage(page)
+    checkout.register_login_link.click()
+    _create_checkout_user(page)
+    HomePage(page).go_to_cart()
+    CartPage(page).proceed_to_checkout()
+    checkout = CheckoutPage(page)
+    checkout.expect_order_details().place_order().pay()
+    checkout.expect_visible(checkout.order_success, timeout=15000)
+    download = checkout.download_invoice()
+    assert "invoice" in download.suggested_filename.lower()
+    checkout.click(checkout.continue_link)
+    HomePage(page).delete_account()
+
+
+def test_tc25_scroll_up_using_arrow(page: Page):
+    """TC25: прокрутка вверх кнопкой Arrow."""
+    home = HomePage(page).open()
+    home.scroll_to_bottom()
+    home.expect_visible(home.subscription_title)
+    home.expect_visible(home.scroll_up_button)
+    home.scroll_to_top_with_arrow()
+    home.expect_visible(home.hero_heading)
+
+
+def test_tc26_scroll_up_without_arrow(page: Page):
+    """TC26: прокрутка вверх без кнопки Arrow."""
+    home = HomePage(page).open()
+    home.scroll_to_bottom()
+    home.expect_visible(home.subscription_title)
+    home.scroll_to_top()
+    home.expect_visible(home.hero_heading)

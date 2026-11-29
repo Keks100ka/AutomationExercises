@@ -15,6 +15,9 @@ class ProductsPage(BasePage):
         self.product_wrappers = page.locator(".product-image-wrapper")
         self.continue_shopping_button = page.get_by_role("button", name="Continue Shopping")
         self.view_cart_link = page.get_by_text("View Cart", exact=True)
+        self.brands_sidebar = page.locator(".brands_products")
+        self.brand_links = page.locator(".brands_products a")
+        self.brand_title = page.locator("h2.title")
 
     def open(self):
         super().open("/products")
@@ -43,6 +46,22 @@ class ProductsPage(BasePage):
         self.click(self.view_cart_link)
         return self
 
+    def add_all_search_results(self):
+        count = self.product_wrappers.count()
+        for index in range(count):
+            self.add_product(index)
+            if index < count - 1:
+                self.continue_shopping()
+        return self
+
+    def open_brand(self, brand: str):
+        self.click(self.page.locator(f".brands_products a[href='/brand_products/{brand}']"))
+        return self
+
+    def expect_brand_title(self, brand: str):
+        self.expect_text(self.brand_title, f"Brand - {brand} Products")
+        return self
+
 
 class ProductDetailPage(BasePage):
     """Страница деталей продукта."""
@@ -54,6 +73,12 @@ class ProductDetailPage(BasePage):
         self.quantity = page.locator("#quantity")
         self.add_to_cart_button = page.locator("button.cart")
         self.view_cart_link = page.get_by_text("View Cart", exact=True)
+        self.review_title = page.get_by_text("Write Your Review", exact=True)
+        self.review_name = page.locator("#name")
+        self.review_email = page.locator("#email")
+        self.review_text = page.locator("#review")
+        self.review_submit = page.locator("#button-review")
+        self.review_success = page.get_by_text("Thank you for your review.")
 
     def expect_product_name(self, name: str):
         self.expect_text(self.product_name, name)
@@ -73,4 +98,11 @@ class ProductDetailPage(BasePage):
 
     def view_cart(self):
         self.click(self.view_cart_link)
+        return self
+
+    def submit_review(self, name: str, email: str, review: str):
+        self.fill(self.review_name, name)
+        self.fill(self.review_email, email)
+        self.fill(self.review_text, review)
+        self.click(self.review_submit)
         return self
